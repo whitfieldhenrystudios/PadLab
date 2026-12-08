@@ -1,0 +1,47 @@
+# Builds PadLab.app on a GitHub-hosted Apple Silicon Mac every time the code changes,
+# and publishes it as the "latest" release (PadLab.dmg and PadLab.zip).
+name: Build PadLab
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build PadLab.app
+        run: |
+          chmod +x build.sh
+          ./build.sh
+
+      - name: Package (disk image and zip)
+        run: |
+          mkdir -p dmgroot
+          ditto build/PadLab.app dmgroot/PadLab.app
+          ln -s /Applications dmgroot/Applications
+          hdiutil create -volname PadLab -srcfolder dmgroot -ov -format UDZO build/PadLab.dmg
+          ditto -c -k --keepParent build/PadLab.app build/PadLab.zip
+
+      - name: Keep the files with this run
+        uses: actions/upload-artifact@v4
+        with:
+          name: PadLab
+          path: |
+            build/PadLab.dmg
+            build/PadLab.zip
+
+      - name: Publish as the latest release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest build/PadLab.dmg build/PadLab.zip \
+            --title "PadLab (latest build)" \
+            --notes "Built automatically from commit ${GITHUB_SHA::7}. Download PadLab.dmg, open it and drag PadLab to Applications."
