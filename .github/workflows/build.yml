@@ -12,7 +12,8 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-15
+    # Intel Mac runner: its queue is shorter, and build.sh still compiles for Apple Silicon (arm64).
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
 
