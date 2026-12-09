@@ -6,33 +6,41 @@ import IOKit.hid
 // MARK: - System key remapper (hidutil), per device
 
 enum HIDUtil {
+    private static func run(_ args: [String]) -> (Int32, String) {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/hidutil")
+        p.arguments = args
+        let out = Pipe()
+        p.standardOutput = out
+        p.standardError = out
+        do { try p.run() } catch { return (-1, error.localizedDescription) }
+        let data = out.fileHandleForReading.readDataToEndOfFile()
+        p.waitUntilExit()
+        let text = (String(data: data, encoding: .utf8) ?? "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return (p.terminationStatus, text)
+    }
+
     /// Replaces the device's key mapping table. An empty list restores the defaults.
+    /// Returns nil on success, or what hidutil reported.
     @discardableResult
     static func apply(_ kind: DeviceKind, _ pairs: [(UInt32, UInt32)]) -> String? {
         let base: UInt64 = 0x7_0000_0000
-        let matching = "{\"VendorID\":\(DeviceKind.vendorID),\"ProductID\":\(kind.productID)}"
         let entries = pairs.map { src, dst in
             "{\"HIDKeyboardModifierMappingSrc\":\(base | UInt64(src)),\"HIDKeyboardModifierMappingDst\":\(base | UInt64(dst))}"
         }.joined(separator: ",")
         let set = "{\"UserKeyMapping\":[\(entries)]}"
-
-        let p = Process()
-        p.executableURL = URL(fileURLWithPath: "/usr/bin/hidutil")
-        p.arguments = ["property", "--matching", matching, "--set", set]
-        let err = Pipe()
-        p.standardOutput = Pipe()
-        p.standardError = err
-        do {
-            try p.run()
-            p.waitUntilExit()
-        } catch {
-            return "hidutil could not run: \(error.localizedDescription)"
+        let ids = "\"VendorID\":\(DeviceKind.vendorID),\"ProductID\":\(kind.productID)"
+        // First the whole device; if that is refused, only its keyboard part (usage page 1,
+        // usage 6), since some devices also expose a mouse part that rejects a key table.
+        let attempts = ["{\(ids)}", "{\(ids),\"PrimaryUsagePage\":1,\"PrimaryUsage\":6}"]
+        var report = ""
+        for m in attempts {
+            let (code, text) = run(["property", "--matching", m, "--set", set])
+            if code == 0 { return nil }
+            report = "exit code \(code)" + (text.isEmpty ? " (no message)" : ": \(text.prefix(200))")
         }
-        if p.terminationStatus != 0 {
-            let msg = String(data: err.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
-            return "hidutil failed: \(msg)"
-        }
-        return nil
+        return report
     }
 }
 

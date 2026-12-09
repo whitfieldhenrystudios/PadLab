@@ -23,6 +23,8 @@ final class AppState: ObservableObject {
     @Published var lightingStatus: [DeviceKind: String] = [:]
     @Published var keyWarnings: [String] = []
     @Published var keyStatus = ""
+    /// How each device's plain remaps are handled, for the Settings page.
+    @Published var remapRoute: [DeviceKind: String] = [:]
     @Published var accessibilityOK = false
     @Published var inputMonitoringOK = false
     @Published var tapRunning = false
@@ -145,9 +147,25 @@ final class AppState: ObservableObject {
 
     func applyKeys() {
         plan = RoutingPlan.build(config)
+        var refused: [DeviceKind: String] = [:]
+        for kind in DeviceKind.allCases {
+            let maps = plan.hidMaps[kind] ?? []
+            if let err = HIDUtil.apply(kind, maps) {
+                // Clearing an empty table can fail harmlessly; only a real table matters.
+                if !maps.isEmpty { refused[kind] = err }
+            }
+        }
+        if !refused.isEmpty {
+            // macOS refused the key table for these devices: PadLab remaps their keys itself.
+            plan = RoutingPlan.build(config, tapOnly: Set(refused.keys))
+        }
         var problems = plan.warnings
         for kind in DeviceKind.allCases {
-            if let err = HIDUtil.apply(kind, plan.hidMaps[kind] ?? []) { problems.append("\(kind.name): \(err)") }
+            if let err = refused[kind] {
+                remapRoute[kind] = "Handled by PadLab (macOS key remapper refused: \(err))"
+            } else {
+                remapRoute[kind] = "Handled by macOS"
+            }
         }
         engine.update(plan)
         tapRunning = engine.isRunning

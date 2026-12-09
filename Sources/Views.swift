@@ -477,7 +477,10 @@ struct KeyEditor: View {
                     } else if a.needsTap(for: usage) {
                         Text("Shortcut: handled by PadLab while it's running.").font(.caption).foregroundStyle(Theme.dim)
                     } else {
-                        Text("Simple remap: handled by macOS itself.").font(.caption).foregroundStyle(Theme.dim)
+                        Text((state.remapRoute[kind] ?? "").hasPrefix("Handled by PadLab")
+                             ? "Remap: handled by PadLab while it's running."
+                             : "Simple remap: handled by macOS itself.")
+                            .font(.caption).foregroundStyle(Theme.dim)
                     }
                 } else if action?.kind == .disabled && !state.accessibilityOK {
                     accessibilityNote
@@ -727,6 +730,7 @@ struct SettingsView: View {
                 LabeledContent("Device detection", value: state.deviceDetectionAvailable ? "Available" : "Unavailable: use Compatibility mode")
                 ForEach(DeviceKind.allCases) { kind in
                     LabeledContent(kind.name, value: state.hid.interfaceSummary(kind))
+                    LabeledContent("\(kind.name) key remaps", value: state.remapRoute[kind] ?? "–")
                 }
                 Button("Reapply keys and lighting") { state.reapplyAll() }
             }

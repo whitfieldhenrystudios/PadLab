@@ -259,7 +259,8 @@ struct RoutingPlan {
     }
     var tapKeyCodes: Set<CGKeyCode> { Set(deviceTap.values.flatMap { $0.keys }) }
 
-    static func build(_ cfg: AppConfig) -> RoutingPlan {
+    /// `tapOnly`: devices whose key table macOS refused; PadLab remaps their keys itself.
+    static func build(_ cfg: AppConfig, tapOnly: Set<DeviceKind> = []) -> RoutingPlan {
         var plan = RoutingPlan()
         var freeSlots = KeyCatalog.slotUsages
         for kind in DeviceKind.allCases {
@@ -269,6 +270,20 @@ struct RoutingPlan {
             var maps: [(UInt32, UInt32)] = []
             var tap: [CGKeyCode: KeyAction] = [:]
             let simpleTargets = Set(bindings.filter { !$0.1.needsTap }.map { $0.1.target })
+
+            if tapOnly.contains(kind) {
+                // Everything goes through PadLab's event tap; macOS's key table isn't used.
+                for (src, action) in bindings where action.needsTap || src != action.target {
+                    if KeyCatalog.modifierUsages.contains(src) {
+                        plan.warnings.append("\(kind.name): \(KeyCatalog.name(src)) can't be remapped, because macOS refused this device's key table.")
+                    } else if let kc = KeyCatalog.keyCode(src) {
+                        tap[kc] = action
+                    }
+                }
+                plan.hidMaps[kind] = []
+                plan.deviceTap[kind] = tap
+                continue
+            }
 
             for (src, action) in bindings where !action.needsTap && src != action.target {
                 maps.append((src, action.target))
