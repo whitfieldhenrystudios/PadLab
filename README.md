@@ -78,6 +78,14 @@ rather than by Apple, macOS may ask again after each rebuild.
 - `Sources/Lighting.swift`: lighting effects for each device
 - `Sources/AppState.swift`, `Views.swift`, `App.swift`: the app and its interface
 
+## Device photos
+
+On the Customize tab, switch from **Layout** to **Photo** and choose a picture of your device. A photo
+you take yourself is ideal: the Tartarus from straight above, and the Naga Hex V2 from the side with
+the thumb buttons in the middle. PadLab copies the picture into its own folder on your Mac. It never
+goes into the app download or this repository. Click **Arrange buttons** to drag the markers onto the
+buttons, then click a marker to set that button.
+
 ## Credits and license
 
 PadLab's lighting protocol (report layout, command bytes, LED IDs, transaction IDs and control

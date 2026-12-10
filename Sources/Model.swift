@@ -197,6 +197,10 @@ struct LightingConfig: Codable, Equatable {
 struct DeviceConfig: Codable, Equatable {
     var bindings: [String: KeyAction] = [:]   // key: source HID usage in hex, e.g. "1E"
     var lighting = LightingConfig()
+    /// Photo view: show the user's own picture of the device with buttons placed on it.
+    var usePhoto: Bool?
+    /// Button positions on the photo, 0...1 across and down, keyed like `bindings`.
+    var photoSpots: [String: [Double]]?
 
     static func key(_ usage: UInt32) -> String { String(format: "%02X", usage) }
 

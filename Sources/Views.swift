@@ -125,12 +125,25 @@ struct KeysView: View {
                             }
                         }
                     }
+                    HStack(spacing: 0) {
+                        Spacer()
+                        HStack(spacing: 0) {
+                            viewToggle("Layout", photo: false)
+                            viewToggle("Photo", photo: true)
+                        }
+                        .clipShape(RoundedRectangle(cornerRadius: 6))
+                        .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.line, lineWidth: 1))
+                    }
                     HStack {
                         Spacer(minLength: 0)
-                        diagram
+                        if state.config[kind].usePhoto == true {
+                            PhotoDiagram(kind: kind, selected: $selected)
+                        } else {
+                            diagram
+                        }
                         Spacer(minLength: 0)
                     }
-                    .padding(.vertical, 18)
+                    .padding(.vertical, 12)
                     if !extraKeys.isEmpty {
                         CapsLabel(text: "Other keys", size: 11)
                         HStack {
@@ -182,6 +195,21 @@ struct KeysView: View {
         .onReceive(state.$detectedKey) { hit in
             if let hit = hit, hit.0 == kind { selected = hit.1 }
         }
+    }
+
+    private func viewToggle(_ title: String, photo: Bool) -> some View {
+        let on = (state.config[kind].usePhoto == true) == photo
+        return Button {
+            var dc = state.config[kind]
+            dc.usePhoto = photo
+            state.config[kind] = dc
+        } label: {
+            Text(title.uppercased()).font(.system(size: 10, weight: .semibold)).kerning(0.8)
+                .padding(.horizontal, 14).padding(.vertical, 6)
+                .foregroundStyle(on ? Color.black : Theme.dim)
+                .background(on ? Theme.green : Theme.raised)
+        }
+        .buttonStyle(.plain)
     }
 
     @ViewBuilder private var diagram: some View {
